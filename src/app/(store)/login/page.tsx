@@ -1,14 +1,33 @@
 
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, ArrowRight, Gem } from "lucide-react";
 
 export default function LoginPage() {
-  const router = useRouter();
+   return (
+    <Suspense fallback={<main className="min-h-screen bg-background" />}>
+      <LoginForm />
+    </Suspense>
+  );
+}
 
+function LoginForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const requestedNext = searchParams.get("next");
+
+  const nextPath =
+    requestedNext &&
+    requestedNext.startsWith("/") &&
+    !requestedNext.startsWith("//") &&
+    !requestedNext.includes("\\") &&
+    !/[\u0000-\u001f]/.test(requestedNext)
+      ? requestedNext
+      : "/";
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [email, setEmail] = useState("");
@@ -47,7 +66,7 @@ export default function LoginPage() {
       if (!response.ok) {
         if (data.requiresVerification && data.email) {
           router.push(
-            `/verify-email?email=${encodeURIComponent(data.email)}`
+            `/verify-email?email=${encodeURIComponent(data.email)}&next=${encodeURIComponent(nextPath)}`
           );
           return;
         }
@@ -56,7 +75,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.push("/");
+      router.push(nextPath);
       router.refresh();
     } catch {
       setMessage("Unable to connect to the server. Please try again.");
@@ -228,7 +247,7 @@ export default function LoginPage() {
             <p className="mt-9 text-center text-sm text-muted">
               Don&apos;t have an account?{" "}
               <Link
-                href="/register"
+                href={`/register?next=${encodeURIComponent(nextPath)}`}
                 className="font-medium text-primary underline underline-offset-4"
               >
                 Create Account

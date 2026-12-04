@@ -21,6 +21,16 @@ function VerifyEmailForm() {
   const searchParams = useSearchParams();
 
   const email = searchParams.get("email")?.trim().toLowerCase() || "";
+  const requestedNext = searchParams.get("next");
+
+  const nextPath =
+    requestedNext &&
+    requestedNext.startsWith("/") &&
+    !requestedNext.startsWith("//") &&
+    !requestedNext.includes("\\") &&
+    !/[\u0000-\u001f]/.test(requestedNext)
+      ? requestedNext
+      : "/";
 
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [message, setMessage] = useState("");
@@ -135,7 +145,7 @@ function VerifyEmailForm() {
         "success"
       );
 
-      router.push("/");
+      router.push(nextPath);
       router.refresh();
     } catch {
       showMessage("Unable to connect to the server. Please try again.");
@@ -268,7 +278,7 @@ function VerifyEmailForm() {
               </span>
 
               <Link
-                href="/register"
+                href={`/register?next=${encodeURIComponent(nextPath)}`}
                 className="ml-auto shrink-0 text-xs text-primary underline underline-offset-4"
               >
                 Change

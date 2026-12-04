@@ -1,13 +1,33 @@
 
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Eye, EyeOff, ArrowRight, Gem } from "lucide-react";
 
 export default function RegisterPage() {
+  return (
+    <Suspense fallback={<main className="min-h-screen bg-background" />}>
+      <RegisterForm />
+    </Suspense>
+  );
+}
+
+function RegisterForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const requestedNext = searchParams.get("next");
+
+  const nextPath =
+    requestedNext &&
+    requestedNext.startsWith("/") &&
+    !requestedNext.startsWith("//") &&
+    !requestedNext.includes("\\") &&
+    !/[\u0000-\u001f]/.test(requestedNext)
+      ? requestedNext
+      : "/";
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -71,7 +91,9 @@ export default function RegisterPage() {
         return;
       }
 
-      router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+      router.push(
+        `/verify-email?email=${encodeURIComponent(email)}&next=${encodeURIComponent(nextPath)}`
+      );
     } catch {
       setError("Unable to connect to the server. Please try again.");
     } finally {
@@ -277,7 +299,7 @@ export default function RegisterPage() {
             <p className="mt-8 text-center text-sm text-muted">
               Already have an account?{" "}
               <Link
-                href="/login"
+                href={`/login?next=${encodeURIComponent(nextPath)}`}
                 className="font-medium text-primary underline underline-offset-4"
               >
                 Sign in
