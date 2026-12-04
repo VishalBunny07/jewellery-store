@@ -56,7 +56,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.push("/account");
+      router.push("/");
       router.refresh();
     } catch {
       setMessage("Unable to connect to the server. Please try again.");
