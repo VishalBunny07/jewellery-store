@@ -20,6 +20,14 @@ export async function GET() {
       );
     }
 
+    // Add this check after the null check
+    if (user.role !== "CUSTOMER") {
+      return NextResponse.json(
+        { message: "You are not authorized to access customer addresses." },
+        { status: 403 }
+      );
+    }
+
     const result = await db.query(
       `SELECT
         "id",
