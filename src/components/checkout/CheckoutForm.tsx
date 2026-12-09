@@ -113,8 +113,8 @@ export default function CheckoutForm() {
       // Clear cart only after successful order creation
       clearCart();
 
-      // Redirect to order history
-      router.push("/account/orders");
+      // Redirect to order confirmation
+      router.push(`/order-confirmation/${data.order.id}`);
       router.refresh();
     } catch (error) {
       setErrorMessage(

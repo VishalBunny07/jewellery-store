@@ -128,7 +128,13 @@ function HeaderContent() {
   }
 
   return (
-    <header className="sticky top-0 z-50 bg-background [overflow-anchor:none]">
+    <header
+      className={`${
+        pathname.startsWith("/order-confirmation/")
+          ? "relative"
+          : "sticky top-0"
+      } z-50 bg-background [overflow-anchor:none]`}
+    >
       <div className="section-container">
 
         {/* Main Header */}
@@ -358,7 +364,7 @@ export default function Header() {
   return (
     <Suspense
       fallback={
-        <header className="sticky top-0 z-50 h-16 bg-background md:h-20">
+        <header className="relative z-50 h-16 bg-background md:h-20">
           <div className="section-container flex h-full items-center justify-center">
             <span className="font-serif text-xl text-primary sm:text-2xl">
               Jewellery Store
