@@ -44,7 +44,7 @@ yarn-error.log*
 next-env.d.ts
 
 # GIVA reference images
-/public/images/reference-giva/
+# /public/images/reference-giva/
 
 # Database backups
 database/backups/
