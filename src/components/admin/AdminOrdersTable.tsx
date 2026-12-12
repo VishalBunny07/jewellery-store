@@ -15,6 +15,7 @@ type Order = {
   fulfilmentStatus: string;
   createdAt: string | Date;
   itemCount: number;
+  categories: string[];
 };
 
 function StatusBadge({ status }: { status: string }) {
@@ -41,43 +42,58 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-export default function AdminOrdersTable({ orders }: { orders: Order[] }) {
+export default function AdminOrdersTable({
+  orders,
+  allCategories,
+}: {
+  orders: Order[];
+  allCategories: string[];
+}) {
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [orderStatus, setOrderStatus] = useState("ALL");
   const [paymentStatus, setPaymentStatus] = useState("ALL");
   const [fulfilmentStatus, setFulfilmentStatus] = useState("ALL");
+  const [category, setCategory] = useState("ALL");
+
+  // Use every active category from the database, not only categories already ordered.
+  const categories = useMemo(
+    () => [...allCategories].sort((a, b) => a.localeCompare(b)),
+    [allCategories]
+  );
 
   const filteredOrders = useMemo(() => {
-    const searchTerm = search.trim().toLowerCase();
-
+    const term = search.trim().toLowerCase();
     return orders.filter((order) => {
       const matchesSearch =
-        !searchTerm ||
-        order.orderNumber.toLowerCase().includes(searchTerm) ||
-        order.customerName.toLowerCase().includes(searchTerm) ||
-        order.customerEmail.toLowerCase().includes(searchTerm);
+        !term ||
+        order.orderNumber.toLowerCase().includes(term) ||
+        order.customerName.toLowerCase().includes(term) ||
+        order.customerEmail.toLowerCase().includes(term);
 
       return (
         matchesSearch &&
         (orderStatus === "ALL" || order.status === orderStatus) &&
         (paymentStatus === "ALL" || order.paymentStatus === paymentStatus) &&
-        (fulfilmentStatus === "ALL" || order.fulfilmentStatus === fulfilmentStatus)
+        (fulfilmentStatus === "ALL" || order.fulfilmentStatus === fulfilmentStatus) &&
+        (category === "ALL" || (order.categories ?? []).includes(category))
       );
     });
-  }, [orders, search, orderStatus, paymentStatus, fulfilmentStatus]);
+  }, [orders, search, orderStatus, paymentStatus, fulfilmentStatus, category]);
 
   const hasActiveFilters =
     search.trim() !== "" ||
     orderStatus !== "ALL" ||
     paymentStatus !== "ALL" ||
-    fulfilmentStatus !== "ALL";
+    fulfilmentStatus !== "ALL" ||
+    category !== "ALL";
 
   function resetFilters() {
     setSearch("");
     setOrderStatus("ALL");
     setPaymentStatus("ALL");
     setFulfilmentStatus("ALL");
+    setCategory("ALL");
   }
 
   return (
@@ -88,7 +104,7 @@ export default function AdminOrdersTable({ orders }: { orders: Order[] }) {
           <h2 className="font-serif text-lg text-[#30201F]">Search & Filters</h2>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
           <div className="relative md:col-span-2 xl:col-span-1">
             <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
@@ -97,16 +113,11 @@ export default function AdminOrdersTable({ orders }: { orders: Order[] }) {
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search order, customer or email..."
               aria-label="Search orders"
-              className="h-11 w-full rounded-lg border border-[#E9E1D8] bg-[#FCFAF7] pl-10 pr-4 text-sm text-[#30201F] outline-none transition placeholder:text-gray-400 focus:border-[#927B68]"
+              className="h-11 w-full rounded-lg border border-[#E9E1D8] bg-[#FCFAF7] pl-10 pr-4 text-sm text-[#30201F] outline-none placeholder:text-gray-400 focus:border-[#927B68]"
             />
           </div>
 
-          <select
-            value={orderStatus}
-            onChange={(event) => setOrderStatus(event.target.value)}
-            aria-label="Filter by order status"
-            className="h-11 w-full rounded-lg border border-[#E9E1D8] bg-[#FCFAF7] px-3 text-sm text-[#30201F] outline-none focus:border-[#927B68]"
-          >
+          <select value={orderStatus} onChange={(e) => setOrderStatus(e.target.value)} aria-label="Filter by order status" className="h-11 w-full rounded-lg border border-[#E9E1D8] bg-[#FCFAF7] px-3 text-sm text-[#30201F] outline-none focus:border-[#927B68]">
             <option value="ALL">All Order Statuses</option>
             <option value="PENDING">Pending</option>
             <option value="CONFIRMED">Confirmed</option>
@@ -116,12 +127,7 @@ export default function AdminOrdersTable({ orders }: { orders: Order[] }) {
             <option value="CANCELLED">Cancelled</option>
           </select>
 
-          <select
-            value={paymentStatus}
-            onChange={(event) => setPaymentStatus(event.target.value)}
-            aria-label="Filter by payment status"
-            className="h-11 w-full rounded-lg border border-[#E9E1D8] bg-[#FCFAF7] px-3 text-sm text-[#30201F] outline-none focus:border-[#927B68]"
-          >
+          <select value={paymentStatus} onChange={(e) => setPaymentStatus(e.target.value)} aria-label="Filter by payment status" className="h-11 w-full rounded-lg border border-[#E9E1D8] bg-[#FCFAF7] px-3 text-sm text-[#30201F] outline-none focus:border-[#927B68]">
             <option value="ALL">All Payment Statuses</option>
             <option value="PENDING">Pending</option>
             <option value="PAID">Paid</option>
@@ -129,16 +135,16 @@ export default function AdminOrdersTable({ orders }: { orders: Order[] }) {
             <option value="REFUNDED">Refunded</option>
           </select>
 
-          <select
-            value={fulfilmentStatus}
-            onChange={(event) => setFulfilmentStatus(event.target.value)}
-            aria-label="Filter by fulfilment status"
-            className="h-11 w-full rounded-lg border border-[#E9E1D8] bg-[#FCFAF7] px-3 text-sm text-[#30201F] outline-none focus:border-[#927B68]"
-          >
+          <select value={fulfilmentStatus} onChange={(e) => setFulfilmentStatus(e.target.value)} aria-label="Filter by fulfilment status" className="h-11 w-full rounded-lg border border-[#E9E1D8] bg-[#FCFAF7] px-3 text-sm text-[#30201F] outline-none focus:border-[#927B68]">
             <option value="ALL">All Fulfilment Statuses</option>
             <option value="UNFULFILLED">Unfulfilled</option>
             <option value="PARTIALLY_FULFILLED">Partially Fulfilled</option>
             <option value="FULFILLED">Fulfilled</option>
+          </select>
+
+          <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Filter by product category" className="h-11 w-full rounded-lg border border-[#E9E1D8] bg-[#FCFAF7] px-3 text-sm text-[#30201F] outline-none focus:border-[#927B68]">
+            <option value="ALL">All Categories</option>
+            {categories.map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
         </div>
 
@@ -147,15 +153,9 @@ export default function AdminOrdersTable({ orders }: { orders: Order[] }) {
             Showing <span className="font-semibold text-[#30201F]">{filteredOrders.length}</span>
             {" "}of <span className="font-semibold text-[#30201F]">{orders.length}</span> orders
           </p>
-
           {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="inline-flex items-center gap-2 text-sm font-medium text-[#927B68] transition hover:text-[#30201F]"
-            >
-              <RotateCcw size={14} />
-              Reset Filters
+            <button type="button" onClick={resetFilters} className="inline-flex items-center gap-2 text-sm font-medium text-[#927B68] hover:text-[#30201F]">
+              <RotateCcw size={14} /> Reset Filters
             </button>
           )}
         </div>
@@ -167,11 +167,7 @@ export default function AdminOrdersTable({ orders }: { orders: Order[] }) {
             <Search size={30} className="mx-auto text-gray-300" />
             <h2 className="mt-4 font-serif text-xl text-[#30201F]">No matching orders</h2>
             <p className="mt-2 text-sm text-gray-500">Try changing your search or filters.</p>
-            {hasActiveFilters && (
-              <button type="button" onClick={resetFilters} className="mt-4 text-sm font-medium text-[#927B68] hover:underline">
-                Clear all filters
-              </button>
-            )}
+            {hasActiveFilters && <button type="button" onClick={resetFilters} className="mt-4 text-sm font-medium text-[#927B68] hover:underline">Clear all filters</button>}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -192,13 +188,7 @@ export default function AdminOrdersTable({ orders }: { orders: Order[] }) {
                 {filteredOrders.map((order) => (
                   <tr key={order.id} className="transition hover:bg-[#FCFAF7]">
                     <td className="whitespace-nowrap px-5 py-4">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedOrderId(order.id)}
-                        className="font-medium text-[#927B68] underline-offset-4 hover:text-[#30201F] hover:underline"
-                      >
-                        {order.orderNumber}
-                      </button>
+                      <button type="button" onClick={() => setSelectedOrderId(order.id)} className="font-medium text-[#927B68] underline-offset-4 hover:text-[#30201F] hover:underline">{order.orderNumber}</button>
                     </td>
                     <td className="min-w-48 px-5 py-4">
                       <button type="button" onClick={() => setSelectedOrderId(order.id)} className="text-left">
@@ -207,15 +197,11 @@ export default function AdminOrdersTable({ orders }: { orders: Order[] }) {
                       </button>
                     </td>
                     <td className="px-5 py-4 text-gray-600">{order.itemCount}</td>
-                    <td className="whitespace-nowrap px-5 py-4 font-medium text-gray-800">
-                      ₹{Number(order.totalAmount).toLocaleString("en-IN")}
-                    </td>
+                    <td className="whitespace-nowrap px-5 py-4 font-medium text-gray-800">₹{Number(order.totalAmount).toLocaleString("en-IN")}</td>
                     <td className="whitespace-nowrap px-5 py-4"><StatusBadge status={order.status} /></td>
                     <td className="whitespace-nowrap px-5 py-4"><StatusBadge status={order.paymentStatus} /></td>
                     <td className="whitespace-nowrap px-5 py-4"><StatusBadge status={order.fulfilmentStatus} /></td>
-                    <td className="whitespace-nowrap px-5 py-4 text-gray-500">
-                      {new Date(order.createdAt).toLocaleDateString("en-IN")}
-                    </td>
+                    <td className="whitespace-nowrap px-5 py-4 text-gray-500">{new Date(order.createdAt).toLocaleDateString("en-IN")}</td>
                   </tr>
                 ))}
               </tbody>
@@ -224,10 +210,7 @@ export default function AdminOrdersTable({ orders }: { orders: Order[] }) {
         )}
       </div>
 
-      <OrderDetailsPanel
-        orderId={selectedOrderId}
-        onClose={() => setSelectedOrderId(null)}
-      />
+      <OrderDetailsPanel orderId={selectedOrderId} onClose={() => setSelectedOrderId(null)} />
     </>
   );
 }
