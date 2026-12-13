@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Search, RotateCcw, SlidersHorizontal } from "lucide-react";
 import OrderDetailsPanel from "@/components/admin/OrderDetailsPanel";
 
@@ -49,6 +50,7 @@ export default function AdminOrdersTable({
   orders: Order[];
   allCategories: string[];
 }) {
+  const router = useRouter();
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [orderStatus, setOrderStatus] = useState("ALL");
@@ -210,7 +212,11 @@ export default function AdminOrdersTable({
         )}
       </div>
 
-      <OrderDetailsPanel orderId={selectedOrderId} onClose={() => setSelectedOrderId(null)} />
+      <OrderDetailsPanel
+        orderId={selectedOrderId}
+        onClose={() => setSelectedOrderId(null)}
+        onUpdated={() => router.refresh()}
+      />
     </>
   );
 }

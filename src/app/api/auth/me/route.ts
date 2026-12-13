@@ -1,5 +1,5 @@
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, connection } from "next/server";
 import { db } from "@/lib/db";
 import {
   SESSION_COOKIE_NAME,
@@ -7,6 +7,7 @@ import {
 } from "@/lib/auth/session";
 
 export async function GET(request: NextRequest) {
+  await connection();
   try {
     const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
 

@@ -10,6 +10,8 @@ import {
   User,
   CreditCard,
   Clock,
+  Truck,
+  RefreshCw,
 } from "lucide-react";
 
 type OrderDetails = {
@@ -56,6 +58,7 @@ type OrderDetails = {
 type Props = {
   orderId: string | null;
   onClose: () => void;
+  onUpdated?: () => void;
 };
 
 function formatCurrency(value: string | number) {
@@ -102,12 +105,30 @@ function DetailRow({
 export default function OrderDetailsPanel({
   orderId,
   onClose,
+  onUpdated,
 }: Props) {
   const [order, setOrder] = useState<OrderDetails | null>(null);
   const [error, setError] = useState<{
     orderId: string;
     message: string;
   } | null>(null);
+  const [nextStatus, setNextStatus] = useState("");
+  const [shippingProvider, setShippingProvider] = useState("");
+  const [trackingNumber, setTrackingNumber] = useState("");
+  const [trackingUrl, setTrackingUrl] = useState("");
+  const [adminNotes, setAdminNotes] = useState("");
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const [updateSuccess, setUpdateSuccess] = useState<string | null>(null);
+
+  const allowedTransitions: Record<string, string[]> = {
+    PENDING: ["CONFIRMED", "CANCELLED"],
+    CONFIRMED: ["PROCESSING", "CANCELLED"],
+    PROCESSING: ["SHIPPED", "CANCELLED"],
+    SHIPPED: ["DELIVERED"],
+    DELIVERED: [],
+    CANCELLED: [],
+  };
 
   useEffect(() => {
   if (orderId === null) return;
@@ -157,6 +178,88 @@ export default function OrderDetailsPanel({
 
   return () => controller.abort();
 }, [orderId]);
+
+  async function handleStatusUpdate() {
+    if (!order || !nextStatus || isUpdating) return;
+
+    if (
+      nextStatus === "CANCELLED" &&
+      !window.confirm(
+        "Are you sure you want to cancel this order? Its reserved stock will be released."
+      )
+    ) {
+      return;
+    }
+
+    if (nextStatus === "SHIPPED") {
+      if (!shippingProvider.trim()) {
+        setUpdateError("Please select or enter a shipping provider.");
+        return;
+      }
+
+      if (
+        shippingProvider !== "SELF_DELIVERY" &&
+        !trackingNumber.trim()
+      ) {
+        setUpdateError("Tracking number is required for courier shipments.");
+        return;
+      }
+    }
+
+    setIsUpdating(true);
+    setUpdateError(null);
+    setUpdateSuccess(null);
+
+    try {
+      const response = await fetch(
+        `/api/admin/orders/${encodeURIComponent(order.id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            status: nextStatus,
+            shippingProvider,
+            trackingNumber,
+            trackingUrl,
+            notes: adminNotes,
+          }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Unable to update order status.");
+      }
+
+      const refreshResponse = await fetch(
+        `/api/admin/orders/${encodeURIComponent(order.id)}`,
+        { cache: "no-store" }
+      );
+      const refreshedData = await refreshResponse.json();
+
+      if (!refreshResponse.ok || !refreshedData.success) {
+        throw new Error(
+          refreshedData.message || "Status updated, but order details could not be refreshed."
+        );
+      }
+
+      setOrder(refreshedData.order);
+      setNextStatus("");
+      setShippingProvider("");
+      setTrackingNumber("");
+      setTrackingUrl("");
+      setAdminNotes("");
+      setUpdateSuccess(result.message || "Order status updated successfully.");
+      onUpdated?.();
+    } catch (err) {
+      setUpdateError(
+        err instanceof Error ? err.message : "Something went wrong."
+      );
+    } finally {
+      setIsUpdating(false);
+    }
+  }
 
   if (!orderId) return null;
 
@@ -279,6 +382,161 @@ export default function OrderDetailsPanel({
                   label="Delivered Date"
                   value={formatDate(order.deliveredAt)}
                 />
+              </section>
+
+              {/* Order Status Management */}
+              <section className="rounded-xl border border-[#E9E1D8] bg-white p-5">
+                <div className="mb-4 flex items-center gap-2">
+                  <Truck size={18} className="text-[#927B68]" />
+                  <h3 className="font-serif text-lg text-[#30201F]">
+                    Manage Order Status
+                  </h3>
+                </div>
+
+                <DetailRow label="Current Status" value={order.status} />
+
+                {allowedTransitions[order.status]?.length ? (
+                  <div className="mt-3 space-y-4">
+                    <div>
+                      <label
+                        htmlFor="next-order-status"
+                        className="mb-2 block text-sm font-medium text-[#30201F]"
+                      >
+                        Update status
+                      </label>
+                      <select
+                        id="next-order-status"
+                        value={nextStatus}
+                        onChange={(event) => {
+                          setNextStatus(event.target.value);
+                          setUpdateError(null);
+                          setUpdateSuccess(null);
+                        }}
+                        disabled={isUpdating}
+                        className="w-full rounded-lg border border-[#DED4C9] bg-white px-3 py-2.5 text-sm text-[#30201F] outline-none focus:border-[#927B68]"
+                      >
+                        <option value="">Select next status</option>
+                        {allowedTransitions[order.status].map((status) => (
+                          <option key={status} value={status}>
+                            {status}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {nextStatus === "SHIPPED" && (
+                      <div className="space-y-3 rounded-lg bg-[#F8F6F2] p-4">
+                        <div>
+                          <label
+                            htmlFor="shipping-provider"
+                            className="mb-1.5 block text-sm font-medium text-[#30201F]"
+                          >
+                            Shipping provider
+                          </label>
+                          <select
+                            id="shipping-provider"
+                            value={shippingProvider}
+                            onChange={(event) => setShippingProvider(event.target.value)}
+                            disabled={isUpdating}
+                            className="w-full rounded-lg border border-[#DED4C9] bg-white px-3 py-2.5 text-sm"
+                          >
+                            <option value="">Select provider</option>
+                            <option value="SELF_DELIVERY">Self Delivery</option>
+                            <option value="India Post">India Post</option>
+                            <option value="Blue Dart">Blue Dart</option>
+                            <option value="Delhivery">Delhivery</option>
+                            <option value="DTDC">DTDC</option>
+                          </select>
+                        </div>
+
+                        {shippingProvider !== "SELF_DELIVERY" && (
+                          <div>
+                            <label
+                              htmlFor="tracking-number"
+                              className="mb-1.5 block text-sm font-medium text-[#30201F]"
+                            >
+                              Tracking number
+                            </label>
+                            <input
+                              id="tracking-number"
+                              value={trackingNumber}
+                              onChange={(event) => setTrackingNumber(event.target.value)}
+                              placeholder="Enter tracking number"
+                              disabled={isUpdating}
+                              className="w-full rounded-lg border border-[#DED4C9] bg-white px-3 py-2.5 text-sm"
+                            />
+                          </div>
+                        )}
+
+                        <div>
+                          <label
+                            htmlFor="tracking-url"
+                            className="mb-1.5 block text-sm font-medium text-[#30201F]"
+                          >
+                            Tracking URL (optional)
+                          </label>
+                          <input
+                            id="tracking-url"
+                            type="url"
+                            value={trackingUrl}
+                            onChange={(event) => setTrackingUrl(event.target.value)}
+                            placeholder="https://..."
+                            disabled={isUpdating}
+                            className="w-full rounded-lg border border-[#DED4C9] bg-white px-3 py-2.5 text-sm"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    <div>
+                      <label
+                        htmlFor="admin-order-notes"
+                        className="mb-1.5 block text-sm font-medium text-[#30201F]"
+                      >
+                        Admin notes (optional)
+                      </label>
+                      <textarea
+                        id="admin-order-notes"
+                        value={adminNotes}
+                        onChange={(event) => setAdminNotes(event.target.value)}
+                        rows={2}
+                        disabled={isUpdating}
+                        placeholder="Add an internal note..."
+                        className="w-full resize-y rounded-lg border border-[#DED4C9] bg-white px-3 py-2.5 text-sm"
+                      />
+                    </div>
+
+                    {updateError && (
+                      <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                        {updateError}
+                      </p>
+                    )}
+
+                    {updateSuccess && (
+                      <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-700">
+                        {updateSuccess}
+                      </p>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={handleStatusUpdate}
+                      disabled={!nextStatus || isUpdating}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#30201F] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#493331] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isUpdating && <RefreshCw size={16} className="animate-spin" />}
+                      {isUpdating ? "Updating..." : `Update to ${nextStatus || "selected status"}`}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="mt-3 rounded-lg bg-[#F8F6F2] p-3 text-sm text-gray-600">
+                    This order has reached a final status. No further status changes are available.
+                  </p>
+                )}
+
+                <p className="mt-3 text-xs leading-5 text-gray-500">
+                  Payment status is managed separately and will not change when the order status is updated.
+                </p>
               </section>
 
               {/* Customer Information */}
