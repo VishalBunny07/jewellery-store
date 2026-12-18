@@ -468,16 +468,16 @@ export async function PATCH(
           );
         }
 
-        await client.query(
-          `
+        await client.query(`
           INSERT INTO "StockMovement" (
             "inventoryId",
             "movementType",
             "quantity",
             "reference",
-            "notes"
+            "notes",
+            "createdAt"
           )
-          VALUES ($1, $2, $3, $4, $5)
+          VALUES ($1, $2, $3, $4, $5, NOW())
           `,
           [
             inventory.id,
