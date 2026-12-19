@@ -45,7 +45,7 @@ export default function AdminSidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="flex h-screen w-64 shrink-0 flex-col bg-[#30201F] text-white">
+    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col self-start bg-[#30201F] text-white">
       <div className="border-b border-white/10 px-6 py-6">
         <Link href="/admin/dashboard" className="block">
           <span className="font-serif text-xl tracking-wide">
