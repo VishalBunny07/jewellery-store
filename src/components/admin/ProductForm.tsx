@@ -113,6 +113,9 @@ export default function ProductForm({ categories }: ProductFormProps) {
   const [images, setImages] = useState<ProductImagePreview[]>([]);
   const [primaryImageId, setPrimaryImageId] = useState<string | null>(null);
   const [imageError, setImageError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [submitMessage, setSubmitMessage] = useState("");
+  const [createdProductId, setCreatedProductId] = useState<number | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -205,8 +208,11 @@ export default function ProductForm({ categories }: ProductFormProps) {
     }
   };
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (
+    event: React.FormEvent<HTMLFormElement>
+  ) => {
     event.preventDefault();
+    setSubmitMessage("");
 
     if (!form.categoryId) {
       alert("Please select a product category.");
@@ -232,9 +238,7 @@ export default function ProductForm({ categories }: ProductFormProps) {
     }
 
     if (form.discountedPrice && discounted <= selling) {
-      alert(
-        "Discounted display price must be higher than the selling price."
-      );
+      alert("Discounted display price must be higher than the selling price.");
       return;
     }
 
@@ -262,9 +266,80 @@ export default function ProductForm({ categories }: ProductFormProps) {
       return;
     }
 
-    alert(
-      "Product form is ready. Image upload and database saving will be connected next."
-    );
+    setIsSaving(true);
+
+    try {
+      let productId = createdProductId;
+
+      // Create the product only once. If image upload previously failed,
+      // retry image upload for the already-created product instead.
+      if (productId === null) {
+        const productResponse = await fetch("/api/admin/products", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(form),
+        });
+
+        const productResult = await productResponse.json();
+
+        if (!productResponse.ok) {
+          setSubmitMessage(
+            productResult.message || "Failed to create product."
+          );
+          return;
+        }
+
+        productId = Number(productResult.product?.id);
+
+        if (!Number.isInteger(productId) || productId <= 0) {
+          setSubmitMessage(
+            "Product was created, but the server did not return a valid product ID."
+          );
+          return;
+        }
+
+        setCreatedProductId(productId);
+      }
+
+      const imageFormData = new FormData();
+      images.forEach((image) => {
+        imageFormData.append("files", image.file);
+        imageFormData.append("imageIds", image.id);
+      });
+      imageFormData.append("primaryImageId", primaryImageId);
+
+      const imageResponse = await fetch(
+        `/api/admin/products/${productId}/images`,
+        {
+          method: "POST",
+          body: imageFormData,
+        }
+      );
+
+      const imageResult = await imageResponse.json();
+
+      if (!imageResponse.ok) {
+        setSubmitMessage(
+          `Product details and stock were saved, but image upload failed: ${
+            imageResult.message || "Unknown upload error."
+          } You can click Save Product again to retry image upload without creating a duplicate product.`
+        );
+        return;
+      }
+
+      setSubmitMessage(
+        `Product "${form.name.trim()}" and ${images.length} image(s) were saved successfully. Offer metadata is not persisted yet.`
+      );
+    } catch (error) {
+      console.error("Product submission error:", error);
+      setSubmitMessage(
+        createdProductId !== null
+          ? "Image upload could not be completed. Your product is already created. Click Save Product again to retry the image upload."
+          : "Unable to connect to the server. Please try again."
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -797,6 +872,15 @@ export default function ProductForm({ categories }: ProductFormProps) {
         </div>
       </section>
 
+      {submitMessage && (
+        <p
+          role="status"
+          className="rounded-xl border border-[#E9E1D8] bg-[#FAF8F5] p-4 text-sm text-[#51433B]"
+        >
+          {submitMessage}
+        </p>
+      )}
+
       {/* Actions */}
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <button
@@ -816,9 +900,10 @@ export default function ProductForm({ categories }: ProductFormProps) {
 
         <button
           type="submit"
-          className="rounded-xl bg-[#30201F] px-6 py-3 text-sm font-medium text-white transition hover:bg-[#51433B]"
+          disabled={isSaving}
+          className="rounded-xl bg-[#30201F] px-6 py-3 text-sm font-medium text-white transition hover:bg-[#51433B] disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Save Product
+          {isSaving ? "Saving Product..." : "Save Product"}
         </button>
       </div>
     </form>

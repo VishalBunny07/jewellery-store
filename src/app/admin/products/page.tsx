@@ -1,4 +1,5 @@
 
+import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/admin";
 import { db } from "@/lib/db";
 import ProductsTable, {
@@ -115,7 +116,7 @@ export default async function AdminProductsPage() {
     <div className="min-h-screen p-6 md:p-8">
       {/* Page Header */}
       <div className="mb-8">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="mb-2 text-sm font-medium text-[#927B68]">
               ADMIN / CATALOG
@@ -130,11 +131,21 @@ export default async function AdminProductsPage() {
             </p>
           </div>
 
-          <div className="rounded-xl border border-[#E9E1D8] bg-white px-4 py-3">
-            <p className="text-xs text-[#927B68]">Catalog Overview</p>
-            <p className="mt-1 text-lg font-semibold text-[#30201F]">
-              {formatNumber(stats.totalProducts)} Products
-            </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="rounded-xl border border-[#E9E1D8] bg-white px-4 py-3">
+              <p className="text-xs text-[#927B68]">Catalog Overview</p>
+              <p className="mt-1 text-lg font-semibold text-[#30201F]">
+                {formatNumber(stats.totalProducts)} Products
+              </p>
+            </div>
+
+            <Link
+              href="/admin/products/new"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#D9B98C] px-5 py-3 text-sm font-semibold text-[#30201F] shadow-sm transition hover:bg-[#CBA879] focus:outline-none focus:ring-2 focus:ring-[#D9B98C] focus:ring-offset-2"
+            >
+              <span className="text-lg leading-none">+</span>
+              Add Product
+            </Link>
           </div>
         </div>
       </div>

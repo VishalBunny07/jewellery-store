@@ -2,6 +2,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import Image from "next/image";
 
 export type ProductItem = {
   id: number;
@@ -34,6 +36,7 @@ const currency = (value: string | number) =>
   }).format(Number(value) || 0);
 
 export default function ProductsTable({ products }: ProductsTableProps) {
+  const router = useRouter();
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -213,17 +216,28 @@ export default function ProductsTable({ products }: ProductsTableProps) {
             {paginatedProducts.map((product) => (
               <tr
                 key={product.id}
-                className="transition hover:bg-[#FAF8F5]"
+                role="link"
+                tabIndex={0}
+                aria-label={`Edit ${product.name}`}
+                onClick={() => router.push(`/admin/products/${product.id}`)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    router.push(`/admin/products/${product.id}`);
+                  }
+                }}
+                className="cursor-pointer transition hover:bg-[#FAF8F5] focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#D9B98C]"
               >
                 <td className="px-5 py-4">
                   <div className="flex items-center gap-3">
-                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-[#E9E1D8] bg-[#FAF8F5]">
+                    <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-[#E9E1D8] bg-[#FAF8F5]">
                       {product.primaryImage ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
+                        <Image
                           src={product.primaryImage}
                           alt={product.name}
-                          className="h-full w-full object-cover"
+                          fill
+                          sizes="56px"
+                          className="object-cover"
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center text-xs text-[#927B68]">
