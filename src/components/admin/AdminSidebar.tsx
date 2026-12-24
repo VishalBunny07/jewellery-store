@@ -13,6 +13,7 @@ import {
   Truck,
   Settings,
   Store,
+  Megaphone,
 } from "lucide-react";
 
 const navigation = [
@@ -36,6 +37,7 @@ const navigation = [
     items: [
       { name: "Customers", href: "/admin/customers", icon: Users },
       { name: "Suppliers", href: "/admin/suppliers", icon: Truck },
+      { name: "Announcements", href: "/admin/announcements", icon: Megaphone },
       { name: "Settings", href: "/admin/settings", icon: Settings },
     ],
   },
@@ -55,6 +57,7 @@ export default function AdminSidebar() {
             JEWELLERY
           </span>
         </Link>
+
         <div className="mt-5 inline-flex rounded-full border border-[#D6B58B]/40 px-3 py-1 text-[10px] tracking-widest text-[#D6B58B]">
           ADMIN PANEL
         </div>

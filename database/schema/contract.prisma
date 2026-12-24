@@ -480,3 +480,29 @@ model AdminActivity {
   @@index([entityType, entityId])
   @@index([createdAt])
 }
+
+// ============================================
+// ANNOUNCEMENTS
+// Storefront announcement bar management
+// ============================================
+
+model Announcement {
+  id          Int      @id @default(autoincrement())
+  message     String
+  displayMode String   @default("STATIC")
+
+  isPublished Boolean  @default(false)
+  isHidden    Boolean  @default(false)
+
+  sortOrder   Int      @default(0)
+
+  startsAt    DateTime?
+  endsAt      DateTime?
+
+  createdAt   DateTime @onCreate(now())
+  updatedAt   temporal.UpdatedAt
+
+  @@index([isPublished, isHidden])
+  @@index([sortOrder, createdAt])
+  @@index([startsAt, endsAt])
+}

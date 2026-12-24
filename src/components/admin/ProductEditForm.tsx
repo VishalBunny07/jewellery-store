@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
+import ProductImageManager from "@/components/admin/ProductImageManager";
 
 type CategoryOption = { id: number; name: string };
 type ImageItem = { id: number; imageUrl: string; altText: string | null; isPrimary: boolean; sortOrder: number };
@@ -163,19 +163,7 @@ export default function ProductEditForm({ product, categories }: { product: Prod
         <p className="mt-3 text-sm text-[#927B68]">Available stock: {Math.max(0, Number(form.quantity)-Number(form.reserved))}</p>
       </section>
 
-      <section className={sectionClass}>
-        <h2 className="mb-5 text-lg font-semibold text-[#30201F]">Images</h2>
-        {product.images?.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{product.images.map(image=><div key={image.id} className="rounded-xl border border-[#E9E1D8] p-2"><div className="relative h-36 w-full">
-  <Image
-    src={image.imageUrl}
-    alt={image.altText || product.name}
-    fill
-    sizes="(max-width: 640px) 50vw, 25vw"
-    className="rounded-lg object-contain"
-  />
-</div><p className="mt-2 text-xs text-[#927B68]">{image.isPrimary ? "Primary image" : `Image · order ${image.sortOrder}`}</p></div>)}</div> : <p className="text-sm text-[#927B68]">No images uploaded for this product.</p>}
-        <p className="mt-3 text-xs text-[#927B68]">Image upload, removal, and primary-image selection will be handled in a dedicated image management step.</p>
-      </section>
+      <ProductImageManager productId={product.id} productName={product.name} initialImages={product.images ?? []} />
 
       <section className={sectionClass}>
         <h2 className="mb-5 text-lg font-semibold text-[#30201F]">Visibility & Labels</h2>
