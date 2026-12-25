@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -14,6 +13,7 @@ import {
   Settings,
   Store,
   Megaphone,
+  Image,
 } from "lucide-react";
 
 const navigation = [
@@ -38,6 +38,7 @@ const navigation = [
       { name: "Customers", href: "/admin/customers", icon: Users },
       { name: "Suppliers", href: "/admin/suppliers", icon: Truck },
       { name: "Announcements", href: "/admin/announcements", icon: Megaphone },
+      { name: "Web Banners", href: "/admin/web-banners", icon: Image },
       { name: "Settings", href: "/admin/settings", icon: Settings },
     ],
   },
