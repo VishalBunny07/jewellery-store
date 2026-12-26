@@ -38,6 +38,7 @@ async function requireAdmin() {
   return { user };
 }
 
+// GET: Fetch all web banners
 export async function GET() {
   const auth = await requireAdmin();
 
@@ -51,6 +52,7 @@ export async function GET() {
       SELECT
         "id",
         "title",
+        "showTitle",
         "subtitle",
         "placement",
         "desktopImage",
@@ -65,11 +67,15 @@ export async function GET() {
         "createdAt",
         "updatedAt"
       FROM "WebBanner"
-      ORDER BY "priority" ASC, "createdAt" DESC
+      ORDER BY
+        "priority" ASC,
+        "createdAt" DESC
       `
     );
 
-    return NextResponse.json({ banners: result.rows });
+    return NextResponse.json({
+      banners: result.rows,
+    });
   } catch (error) {
     console.error("Failed to fetch web banners:", error);
 
@@ -80,6 +86,7 @@ export async function GET() {
   }
 }
 
+// POST: Create a new web banner
 export async function POST(request: NextRequest) {
   const auth = await requireAdmin();
 
@@ -91,10 +98,16 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
 
     const title =
-      typeof body.title === "string" ? body.title.trim() : "";
+      typeof body.title === "string"
+        ? body.title.trim()
+        : "";
+
+    const showTitle = body.showTitle === true;
 
     const subtitle =
-      typeof body.subtitle === "string" ? body.subtitle.trim() : null;
+      typeof body.subtitle === "string"
+        ? body.subtitle.trim()
+        : null;
 
     const placement = body.placement;
 
@@ -123,6 +136,7 @@ export async function POST(request: NextRequest) {
     const startsAt = body.startsAt || null;
     const endsAt = body.endsAt || null;
 
+    // Validate title
     if (!title) {
       return NextResponse.json(
         { message: "Banner title is required." },
@@ -130,6 +144,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Validate desktop image
     if (!desktopImage) {
       return NextResponse.json(
         { message: "Desktop banner image is required." },
@@ -137,6 +152,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Validate placement
     if (!VALID_PLACEMENTS.includes(placement)) {
       return NextResponse.json(
         { message: "Invalid banner placement." },
@@ -144,6 +160,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Validate priority
     if (!Number.isInteger(priority) || priority < 1) {
       return NextResponse.json(
         { message: "Priority must be a positive integer." },
@@ -151,8 +168,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const parsedStartsAt = startsAt ? new Date(startsAt) : null;
-    const parsedEndsAt = endsAt ? new Date(endsAt) : null;
+    // Validate schedule dates
+    const parsedStartsAt = startsAt
+      ? new Date(startsAt)
+      : null;
+
+    const parsedEndsAt = endsAt
+      ? new Date(endsAt)
+      : null;
 
     if (
       (parsedStartsAt &&
@@ -172,15 +195,20 @@ export async function POST(request: NextRequest) {
       parsedEndsAt <= parsedStartsAt
     ) {
       return NextResponse.json(
-        { message: "End date must be later than start date." },
+        {
+          message:
+            "End date must be later than start date.",
+        },
         { status: 400 }
       );
     }
 
+    // Insert banner into database
     const result = await db.query(
       `
       INSERT INTO "WebBanner" (
         "title",
+        "showTitle",
         "subtitle",
         "placement",
         "desktopImage",
@@ -193,14 +221,15 @@ export async function POST(request: NextRequest) {
         "updatedAt"
       )
       VALUES (
-        $1, $2, $3, $4, $5,
-        $6, $7, $8, $9, $10,
+        $1, $2, $3, $4, $5, $6,
+        $7, $8, $9, $10, $11,
         CURRENT_TIMESTAMP
       )
       RETURNING *
       `,
       [
         title,
+        showTitle,
         subtitle,
         placement,
         desktopImage,

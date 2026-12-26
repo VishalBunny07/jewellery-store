@@ -73,9 +73,11 @@ export async function PATCH(
     const body = await request.json();
 
     const existingResult = await db.query(
-      `SELECT "id", "startsAt", "endsAt"
-       FROM "WebBanner"
-       WHERE "id" = $1`,
+      `
+      SELECT "id", "startsAt", "endsAt"
+      FROM "WebBanner"
+      WHERE "id" = $1
+      `,
       [bannerId]
     );
 
@@ -109,6 +111,18 @@ export async function PATCH(
       }
 
       addField("title", body.title.trim());
+    }
+
+    // Display Banner Title
+    if (body.showTitle !== undefined) {
+      if (typeof body.showTitle !== "boolean") {
+        return NextResponse.json(
+          { error: "Invalid banner title visibility" },
+          { status: 400 }
+        );
+      }
+
+      addField("showTitle", body.showTitle);
     }
 
     // Subtitle
@@ -222,10 +236,7 @@ export async function PATCH(
     if (body.priority !== undefined) {
       const priority = Number(body.priority);
 
-      if (
-        !Number.isInteger(priority) ||
-        priority < 1
-      ) {
+      if (!Number.isInteger(priority) || priority < 1) {
         return NextResponse.json(
           { error: "Priority must be a positive integer" },
           { status: 400 }
@@ -363,9 +374,11 @@ export async function DELETE(
     }
 
     const result = await db.query(
-      `DELETE FROM "WebBanner"
-       WHERE "id" = $1
-       RETURNING "id"`,
+      `
+      DELETE FROM "WebBanner"
+      WHERE "id" = $1
+      RETURNING "id"
+      `,
       [bannerId]
     );
 

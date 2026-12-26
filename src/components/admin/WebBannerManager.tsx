@@ -26,6 +26,7 @@ type WebBanner = {
   priority: number;
   isPublished: boolean;
   isHidden: boolean;
+  showTitle: boolean;
   startsAt: string | null;
   endsAt: string | null;
   createdAt: string;
@@ -42,6 +43,7 @@ type BannerForm = {
   priority: string;
   isPublished: boolean;
   isHidden: boolean;
+  showTitle: boolean;
   startsAt: string;
   endsAt: string;
 };
@@ -69,6 +71,7 @@ const initialForm: BannerForm = {
   priority: "1",
   isPublished: false,
   isHidden: false,
+  showTitle: false,
   startsAt: "",
   endsAt: "",
 };
@@ -212,6 +215,7 @@ export default function WebBannerManager() {
     try {
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("placement", form.placement);
 
       const response = await fetch(
         "/api/admin/web-banners/upload",
@@ -263,6 +267,7 @@ export default function WebBannerManager() {
       priority: String(banner.priority),
       isPublished: banner.isPublished,
       isHidden: banner.isHidden,
+      showTitle: banner.showTitle ?? false,
       startsAt: toDateTimeLocal(banner.startsAt),
       endsAt: toDateTimeLocal(banner.endsAt),
     });
@@ -334,6 +339,7 @@ export default function WebBannerManager() {
       priority,
       isPublished: form.isPublished,
       isHidden: form.isHidden,
+      showTitle: form.showTitle,
       startsAt,
       endsAt,
     };
@@ -755,7 +761,7 @@ export default function WebBannerManager() {
             </div>
           </div>
 
-          {/* Publish / Hide */}
+          {/* Publish / Hide / Show Title */}
           <div className="flex flex-wrap gap-6">
             <label className="flex items-center gap-2 text-sm text-gray-700">
               <input
@@ -780,7 +786,24 @@ export default function WebBannerManager() {
               />
               Hidden
             </label>
+
+            <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+              <input
+                type="checkbox"
+                checked={form.showTitle}
+                onChange={(e) =>
+                  updateForm("showTitle", e.target.checked)
+                }
+                className="h-4 w-4 rounded"
+              />
+              Show Banner Title on Website
+            </label>
           </div>
+
+          <p className="text-xs text-gray-500">
+            Enable this option to display the Banner Title over the category banner.
+            Keep it disabled if the banner artwork already contains text.
+          </p>
 
           {/* Submit */}
           <button
