@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS "StoreSettings" (
+  "id" INTEGER PRIMARY KEY DEFAULT 1 CHECK ("id" = 1),
+  "settings" JSONB NOT NULL DEFAULT '{}'::jsonb,
+  "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO "StoreSettings" ("id", "settings")
+VALUES (1, '{}'::jsonb)
+ON CONFLICT ("id") DO NOTHING;
