@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -17,9 +18,6 @@ type StoreSettings = {
 
   taxPercentage: string;
   invoicePrefix: string;
-
-  metaTitle: string;
-  metaDescription: string;
 };
 
 const defaultSettings: StoreSettings = {
@@ -37,21 +35,34 @@ const defaultSettings: StoreSettings = {
 
   taxPercentage: "0",
   invoicePrefix: "SBJ",
-
-  metaTitle: "Sanketbhai Jewellery",
-  metaDescription: "",
 };
 
 const sections = [
-  { id: "store", label: "Store Details", description: "Basic store information" },
-  { id: "shipping", label: "Shipping", description: "Delivery charges and thresholds" },
-  { id: "payments", label: "Payments", description: "Available payment methods" },
-  { id: "tax", label: "Tax & Invoice", description: "Tax and invoice configuration" },
-  { id: "seo", label: "SEO", description: "Default search engine metadata" },
+  {
+    id: "store",
+    label: "Store Details",
+    description: "Basic store information",
+  },
+  {
+    id: "shipping",
+    label: "Shipping",
+    description: "Delivery charges and thresholds",
+  },
+  {
+    id: "payments",
+    label: "Payments",
+    description: "Available payment methods",
+  },
+  {
+    id: "tax",
+    label: "Tax & Invoice",
+    description: "Tax and invoice configuration",
+  },
 ];
 
 export default function SettingsPage() {
-  const [settings, setSettings] = useState<StoreSettings>(defaultSettings);
+  const [settings, setSettings] =
+    useState<StoreSettings>(defaultSettings);
   const [activeSection, setActiveSection] = useState("store");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -145,7 +156,10 @@ export default function SettingsPage() {
           type={type}
           value={String(settings[key])}
           onChange={(event) =>
-            updateField(key, event.target.value as StoreSettings[typeof key])
+            updateField(
+              key,
+              event.target.value as StoreSettings[typeof key]
+            )
           }
           placeholder={placeholder}
           className="w-full rounded-xl border border-[#E7DED3] bg-white px-4 py-3 text-sm text-[#29221E] outline-none transition focus:border-[#B08D57] focus:ring-2 focus:ring-[#B08D57]/10"
@@ -162,8 +176,12 @@ export default function SettingsPage() {
     return (
       <div className="flex items-center justify-between gap-4 rounded-xl border border-[#E7DED3] bg-white p-4">
         <div>
-          <p className="text-sm font-semibold text-[#29221E]">{label}</p>
-          <p className="mt-1 text-xs text-[#8A7B6D]">{description}</p>
+          <p className="text-sm font-semibold text-[#29221E]">
+            {label}
+          </p>
+          <p className="mt-1 text-xs text-[#8A7B6D]">
+            {description}
+          </p>
         </div>
 
         <button
@@ -193,6 +211,7 @@ export default function SettingsPage() {
             {inputField("Store Email", "storeEmail", "support@example.com", "email")}
             {inputField("Store Phone", "storePhone", "+91 00000 00000")}
             {inputField("Currency", "currency", "INR")}
+
             <div className="sm:col-span-2">
               {inputField("Store Address", "storeAddress", "Enter store address")}
             </div>
@@ -240,29 +259,6 @@ export default function SettingsPage() {
           <div className="grid gap-5 sm:grid-cols-2">
             {inputField("Tax Percentage (%)", "taxPercentage", "0", "number")}
             {inputField("Invoice Prefix", "invoicePrefix", "SBJ")}
-          </div>
-        );
-
-      case "seo":
-        return (
-          <div className="space-y-5">
-            {inputField("Default Meta Title", "metaTitle", "Sanketbhai Jewellery")}
-
-            <div className="space-y-2">
-              <label className="block text-sm font-medium text-[#51443B]">
-                Default Meta Description
-              </label>
-
-              <textarea
-                value={settings.metaDescription}
-                onChange={(event) =>
-                  updateField("metaDescription", event.target.value)
-                }
-                rows={4}
-                placeholder="Write your default SEO description..."
-                className="w-full resize-none rounded-xl border border-[#E7DED3] bg-white px-4 py-3 text-sm text-[#29221E] outline-none transition focus:border-[#B08D57] focus:ring-2 focus:ring-[#B08D57]/10"
-              />
-            </div>
           </div>
         );
 
@@ -333,7 +329,9 @@ export default function SettingsPage() {
                           : "text-[#6D6258] hover:bg-[#FAF8F5]"
                       }`}
                     >
-                      <p className="text-sm font-semibold">{section.label}</p>
+                      <p className="text-sm font-semibold">
+                        {section.label}
+                      </p>
                       <p className="mt-1 text-xs opacity-70">
                         {section.description}
                       </p>
@@ -346,11 +344,15 @@ export default function SettingsPage() {
             <section className="rounded-2xl border border-[#E7DED3] bg-white">
               <div className="border-b border-[#EEE6DC] px-5 py-5 sm:px-7">
                 <h2 className="text-lg font-semibold text-[#29221E]">
-                  {sections.find((section) => section.id === activeSection)?.label}
+                  {sections.find(
+                    (section) => section.id === activeSection
+                  )?.label}
                 </h2>
 
                 <p className="mt-1 text-sm text-[#8A7B6D]">
-                  {sections.find((section) => section.id === activeSection)?.description}
+                  {sections.find(
+                    (section) => section.id === activeSection
+                  )?.description}
                 </p>
               </div>
 
