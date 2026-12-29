@@ -224,6 +224,25 @@ export async function POST(request: Request) {
       await client.query("BEGIN");
       transactionStarted = true;
 
+      // Recheck customer account status inside the transaction
+      const accountStatusResult = await client.query(
+        `
+          SELECT "status"
+          FROM "User"
+          WHERE "id" = $1
+          FOR SHARE
+        `,
+        [user.id]
+      );
+
+      if (accountStatusResult.rows[0]?.status !== "ACTIVE") {
+        throw new OrderError(
+          "Your account is currently inactive. Please contact support.",
+          403,
+          "ACCOUNT_INACTIVE"
+        );
+      }
+
       // 4. Verify delivery address belongs to customer
       const addressResult = await client.query(
         `
