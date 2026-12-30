@@ -1,5 +1,6 @@
 
 import { Suspense } from "react";
+import Footer from "@/components/layout/Footer";
 
 import AnnouncementBar from "@/components/layout/AnnouncementBar";
 import Header from "@/components/layout/Header";
@@ -22,6 +23,8 @@ export default function StoreLayout({
         <main className="flex-1 pb-20 lg:pb-0">
           {children}
         </main>
+
+        <Footer />
 
         <Suspense fallback={null}>
           <MobileBottomNav />
