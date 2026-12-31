@@ -1,30 +1,17 @@
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
+import type { PoolClient } from "pg";
 import { getCurrentUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
-type CategoryPayload = {
-  name?: string;
-  slug?: string;
-  description?: string;
-  image?: string;
-  bannerImage?: string;
-  parentId?: string | number | null;
-  isActive?: boolean | string;
-  sortOrder?: string | number;
-};
+// export const runtime = "nodejs";
 
-const MAX_FILE_SIZE = 30 * 1024 * 1024;
-
-const ALLOWED_IMAGE_TYPES: Record<string, string> = {
-  "image/jpeg": ".jpg",
-  "image/png": ".png",
-  "image/webp": ".webp",
-};
-
-function slugify(value: string) {
+/**
+ * Convert a string into a URL-friendly slug.
+ */
+function slugify(value: string): string {
   return value
     .toLowerCase()
     .trim()
@@ -32,55 +19,58 @@ function slugify(value: string) {
     .replace(/^-+|-+$/g, "");
 }
 
-async function authorizeAdmin() {
-  const user = await getCurrentUser();
+/**
+ * Validate uploaded image.
+ */
+function validateImage(file: File | null): boolean {
+  if (!file) return true;
 
-  if (!user) {
-    return NextResponse.json(
-      { message: "Unauthorized. Please log in." },
-      { status: 401 }
-    );
-  }
+  const allowedTypes = [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/gif",
+  ];
 
-  if (user.role !== "ADMIN") {
-    return NextResponse.json(
-      { message: "Forbidden. Admin access is required." },
-      { status: 403 }
-    );
-  }
+  const maxSize = 5 * 1024 * 1024; // 5 MB
 
-  return null;
+  return allowedTypes.includes(file.type) && file.size <= maxSize;
 }
 
-function validateImage(file: File | null) {
-  if (!file) {
-    return null;
-  }
-
-  if (!ALLOWED_IMAGE_TYPES[file.type]) {
-    return "Only JPG, PNG, and WebP images are allowed.";
-  }
-
-  if (file.size > MAX_FILE_SIZE) {
-    return "Each image must be smaller than 30 MB.";
-  }
-
-  return null;
-}
-
+/**
+ * Save category image or banner.
+ *
+ * Files are stored inside:
+ * public/uploads/categories/{slug}/
+ *
+ * The filesystem root is explicitly scoped to the categories
+ * upload directory to avoid broad dynamic filesystem tracing.
+ */
 async function saveImage(
   file: File | null,
-  categoryFolderPath: string,
   slug: string
-) {
-  if (!file) {
+): Promise<string | null> {
+  if (!file || file.size === 0) {
     return null;
   }
 
-  const extension = ALLOWED_IMAGE_TYPES[file.type];
+  const extension = path.extname(file.name).toLowerCase();
+
   const filename = `${randomUUID()}${extension}`;
 
-  const filePath = path.join(categoryFolderPath, filename);
+  const categoriesDirectory = path.join(
+    process.cwd(),
+    "public",
+    "uploads",
+    "categories"
+  );
+
+  const categoryFolderPath = path.join(categoriesDirectory, slug);
+
+  const filePath = path.join(/*turbopackIgnore: true*/ categoryFolderPath, filename);
+
+  await mkdir(categoryFolderPath, { recursive: true });
+
   const buffer = Buffer.from(await file.arrayBuffer());
 
   await writeFile(filePath, buffer);
@@ -88,17 +78,31 @@ async function saveImage(
   return `/uploads/categories/${slug}/${filename}`;
 }
 
-// GET: Fetch all categories
+/**
+ * GET: Fetch all categories.
+ */
 export async function GET() {
-  const authError = await authorizeAdmin();
-
-  if (authError) {
-    return authError;
-  }
+  await connection();
 
   try {
-    const result = await db.query(
-      `SELECT
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return NextResponse.json(
+        { message: "Unauthorized. Please log in." },
+        { status: 401 }
+      );
+    }
+
+    if (user.role !== "ADMIN") {
+      return NextResponse.json(
+        { message: "Forbidden. Admin access is required." },
+        { status: 403 }
+      );
+    }
+
+    const result = await db.query(`
+      SELECT
         c."id",
         c."name",
         c."slug",
@@ -106,32 +110,34 @@ export async function GET() {
         c."image",
         c."bannerImage",
         c."parentId",
-        p."name" AS "parentName",
         c."isActive",
         c."sortOrder",
         c."createdAt",
         c."updatedAt",
+        p."name" AS "parentName",
         (
-          SELECT COUNT(*)::INT
+          SELECT COUNT(*)
           FROM "Product" pr
           WHERE pr."categoryId" = c."id"
         ) AS "productCount",
         (
-          SELECT COUNT(*)::INT
+          SELECT COUNT(*)
           FROM "Category" ch
           WHERE ch."parentId" = c."id"
         ) AS "childrenCount"
       FROM "Category" c
       LEFT JOIN "Category" p
         ON p."id" = c."parentId"
-      ORDER BY c."sortOrder" ASC, c."name" ASC, c."id" ASC`
-    );
+      ORDER BY
+        c."sortOrder" ASC,
+        c."name" ASC
+    `);
 
     return NextResponse.json({
       categories: result.rows,
     });
   } catch (error) {
-    console.error("Categories fetch error:", error);
+    console.error("GET categories error:", error);
 
     return NextResponse.json(
       { message: "Failed to fetch categories." },
@@ -140,46 +146,55 @@ export async function GET() {
   }
 }
 
-// POST: Create a category and upload its images
+/**
+ * POST: Create a new category.
+ */
 export async function POST(request: Request) {
-  const authError = await authorizeAdmin();
+  await connection();
 
-  if (authError) {
-    return authError;
-  }
+  let client: PoolClient | null = null;
 
-  let client;
-  let categoryFolderPath: string | null = null;
   let folderCreated = false;
+  let categoryFolderPath = "";
 
   try {
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return NextResponse.json(
+        { message: "Unauthorized. Please log in." },
+        { status: 401 }
+      );
+    }
+
+    if (user.role !== "ADMIN") {
+      return NextResponse.json(
+        { message: "Forbidden. Admin access is required." },
+        { status: 403 }
+      );
+    }
+
     const formData = await request.formData();
 
-    const body: CategoryPayload = {
-      name: String(formData.get("name") ?? ""),
-      slug: String(formData.get("slug") ?? ""),
-      description: String(formData.get("description") ?? ""),
-      image: String(formData.get("image") ?? ""),
-      bannerImage: String(formData.get("bannerImage") ?? ""),
-      parentId: String(formData.get("parentId") ?? ""),
-      isActive: String(formData.get("isActive") ?? "true"),
-      sortOrder: String(formData.get("sortOrder") ?? "0"),
-    };
+    const name = String(formData.get("name") ?? "").trim();
 
-    const imageEntry = formData.get("imageFile");
-    const bannerImageEntry = formData.get("bannerImageFile");
+    const slugInput = String(formData.get("slug") ?? "").trim();
 
-    const imageFile =
-      imageEntry instanceof File && imageEntry.size > 0
-        ? imageEntry
-        : null;
+    const description = String(
+      formData.get("description") ?? ""
+    ).trim();
 
-    const bannerImageFile =
-      bannerImageEntry instanceof File && bannerImageEntry.size > 0
-        ? bannerImageEntry
-        : null;
+    const parentIdValue = formData.get("parentId");
 
-    const name = body.name?.trim();
+    const isActiveValue = formData.get("isActive");
+
+    const sortOrderValue = formData.get("sortOrder");
+
+    const imageFile = formData.get("imageFile") as File | null;
+
+    const bannerImageFile = formData.get(
+      "bannerImageFile"
+    ) as File | null;
 
     if (!name) {
       return NextResponse.json(
@@ -188,72 +203,100 @@ export async function POST(request: Request) {
       );
     }
 
-    const baseSlug = slugify(body.slug?.trim() || name);
+    let slug = slugify(slugInput || name);
 
-    if (!baseSlug) {
+    if (!slug) {
       return NextResponse.json(
-        { message: "Could not generate a valid category slug." },
+        { message: "A valid category slug is required." },
         { status: 400 }
       );
     }
 
-    const imageError = validateImage(imageFile);
-
-    if (imageError) {
+    if (!validateImage(imageFile)) {
       return NextResponse.json(
-        { message: `Category image: ${imageError}` },
+        {
+          message:
+            "Invalid category image. Please upload JPG, PNG, WEBP, or GIF up to 5 MB.",
+        },
         { status: 400 }
       );
     }
 
-    const bannerImageError = validateImage(bannerImageFile);
-
-    if (bannerImageError) {
+    if (!validateImage(bannerImageFile)) {
       return NextResponse.json(
-        { message: `Banner image: ${bannerImageError}` },
+        {
+          message:
+            "Invalid banner image. Please upload JPG, PNG, WEBP, or GIF up to 5 MB.",
+        },
         { status: 400 }
       );
     }
 
-    const parentId =
-      body.parentId === undefined ||
-      body.parentId === null ||
-      body.parentId === ""
-        ? null
-        : Number(body.parentId);
+    let parentId: number | null = null;
 
     if (
-      parentId !== null &&
-      (!Number.isInteger(parentId) || parentId <= 0)
+      parentIdValue !== null &&
+      String(parentIdValue).trim() !== ""
     ) {
-      return NextResponse.json(
-        { message: "Invalid parent category." },
-        { status: 400 }
-      );
+      parentId = Number(parentIdValue);
+
+      if (!Number.isInteger(parentId) || parentId <= 0) {
+        return NextResponse.json(
+          { message: "Invalid parent category." },
+          { status: 400 }
+        );
+      }
     }
 
-    const sortOrder = Number(body.sortOrder ?? 0);
+    let isActive = true;
 
-    if (!Number.isInteger(sortOrder) || sortOrder < 0) {
-      return NextResponse.json(
-        { message: "Sort order must be a non-negative whole number." },
-        { status: 400 }
-      );
+    if (isActiveValue !== null) {
+      if (isActiveValue === "true") {
+        isActive = true;
+      } else if (isActiveValue === "false") {
+        isActive = false;
+      } else {
+        return NextResponse.json(
+          { message: "Invalid isActive value." },
+          { status: 400 }
+        );
+      }
     }
 
-    const isActive =
-      body.isActive === true || body.isActive === "true";
+    let sortOrder = 0;
+
+    if (
+      sortOrderValue !== null &&
+      String(sortOrderValue).trim() !== ""
+    ) {
+      sortOrder = Number(sortOrderValue);
+
+      if (
+        !Number.isInteger(sortOrder) ||
+        sortOrder < 0
+      ) {
+        return NextResponse.json(
+          { message: "Invalid sort order." },
+          { status: 400 }
+        );
+      }
+    }
 
     client = await db.connect();
+
     await client.query("BEGIN");
 
-    // Validate parent category
+    /**
+     * Validate parent category.
+     */
     if (parentId !== null) {
       const parentResult = await client.query(
-        `SELECT "id"
-         FROM "Category"
-         WHERE "id" = $1
-         LIMIT 1`,
+        `
+        SELECT "id"
+        FROM "Category"
+        WHERE "id" = $1
+        LIMIT 1
+        `,
         [parentId]
       );
 
@@ -267,28 +310,36 @@ export async function POST(request: Request) {
       }
     }
 
-    // Generate a unique slug
-    let slug = baseSlug;
+    /**
+     * Ensure slug uniqueness.
+     */
+    const originalSlug = slug;
+
     let suffix = 1;
 
     while (true) {
-      const slugResult = await client.query(
-        `SELECT "id"
-         FROM "Category"
-         WHERE "slug" = $1
-         LIMIT 1`,
+      const existingCategory = await client.query(
+        `
+        SELECT "id"
+        FROM "Category"
+        WHERE "slug" = $1
+        LIMIT 1
+        `,
         [slug]
       );
 
-      if (slugResult.rows.length === 0) {
+      if (existingCategory.rows.length === 0) {
         break;
       }
 
-      slug = `${baseSlug}-${suffix}`;
+      slug = `${originalSlug}-${suffix}`;
+
       suffix++;
     }
 
-    // Create category image folder
+    /**
+     * Create category upload folder.
+     */
     const categoriesDirectory = path.join(
       process.cwd(),
       "public",
@@ -296,25 +347,33 @@ export async function POST(request: Request) {
       "categories"
     );
 
-    categoryFolderPath = path.join(categoriesDirectory, slug);
+    categoryFolderPath = path.join(
+      categoriesDirectory,
+      slug
+    );
 
     await mkdir(categoriesDirectory, { recursive: true });
-    await mkdir(categoryFolderPath);
+
+    await mkdir(categoryFolderPath, { recursive: true });
 
     folderCreated = true;
 
-    // Save uploaded files
-    const imageUrl = imageFile
-      ? await saveImage(imageFile, categoryFolderPath, slug)
-      : body.image?.trim() || null;
+    /**
+     * Save category image and banner.
+     */
+    const image = await saveImage(imageFile, slug);
 
-    const bannerImageUrl = bannerImageFile
-      ? await saveImage(bannerImageFile, categoryFolderPath, slug)
-      : body.bannerImage?.trim() || null;
+    const bannerImage = await saveImage(
+      bannerImageFile,
+      slug
+    );
 
-    // Insert category into database
-    const categoryResult = await client.query(
-      `INSERT INTO "Category" (
+    /**
+     * Insert category into database.
+     */
+    const insertResult = await client.query(
+      `
+      INSERT INTO "Category" (
         "name",
         "slug",
         "description",
@@ -327,7 +386,16 @@ export async function POST(request: Request) {
         "updatedAt"
       )
       VALUES (
-        $1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW()
+        $1,
+        $2,
+        $3,
+        $4,
+        $5,
+        $6,
+        $7,
+        $8,
+        NOW(),
+        NOW()
       )
       RETURNING
         "id",
@@ -340,13 +408,14 @@ export async function POST(request: Request) {
         "isActive",
         "sortOrder",
         "createdAt",
-        "updatedAt"`,
+        "updatedAt"
+      `,
       [
         name,
         slug,
-        body.description?.trim() || null,
-        imageUrl,
-        bannerImageUrl,
+        description || null,
+        image,
+        bannerImage,
         parentId,
         isActive,
         sortOrder,
@@ -357,49 +426,57 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       {
-        message: "Category created successfully with uploaded images.",
-        category: categoryResult.rows[0],
-        folder: `public/uploads/categories/${slug}`,
+        message: "Category created successfully.",
+        category: insertResult.rows[0],
       },
       { status: 201 }
     );
   } catch (error) {
+    console.error("POST categories error:", error);
+
     if (client) {
-      await client.query("ROLLBACK").catch(() => {});
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        console.error(
+          "Category rollback error:",
+          rollbackError
+        );
+      }
     }
 
+    /**
+     * Remove uploaded files if category creation fails.
+     */
     if (folderCreated && categoryFolderPath) {
-      await rm(categoryFolderPath, {
-        recursive: true,
-        force: true,
-      }).catch((cleanupError) => {
-        console.error("Category folder cleanup error:", cleanupError);
-      });
+      try {
+        await rm(categoryFolderPath, {
+          recursive: true,
+          force: true,
+        });
+      } catch (cleanupError) {
+        console.error(
+          "Category folder cleanup error:",
+          cleanupError
+        );
+      }
     }
 
-    const dbError = error as { code?: string };
+    const errorMessage =
+      error instanceof Error ? error.message : "";
 
-    if (dbError.code === "23505") {
+    if (
+      errorMessage.includes("duplicate key") ||
+      errorMessage.includes("unique constraint")
+    ) {
       return NextResponse.json(
         { message: "Category slug already exists." },
         { status: 409 }
       );
     }
 
-    if (dbError.code === "EEXIST") {
-      return NextResponse.json(
-        {
-          message:
-            "A folder with this category slug already exists. Please check the uploads directory.",
-        },
-        { status: 409 }
-      );
-    }
-
-    console.error("Category creation error:", error);
-
     return NextResponse.json(
-      { message: "Failed to create category and upload its images." },
+      { message: "Failed to create category." },
       { status: 500 }
     );
   } finally {

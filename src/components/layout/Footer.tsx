@@ -15,11 +15,11 @@ import {
 } from "lucide-react";
 
 const shopLinks = [
-  { label: "Rings", href: "/rings" },
-  { label: "Earrings", href: "/earrings" },
-  { label: "Necklaces", href: "/necklaces" },
-  { label: "Bracelets", href: "/bracelets" },
-  { label: "All Jewellery", href: "/shop" },
+  { label: "Rings", href: "/categories/rings" },
+  { label: "Earrings", href: "/categories/earrings" },
+  { label: "Necklaces", href: "/categories/necklaces" },
+  { label: "Bracelets", href: "/categories/bracelets" },
+  { label: "All Jewellery", href: "/" },
 ];
 
 const companyLinks = [
@@ -177,7 +177,7 @@ export default function Footer() {
         <div className="mt-12 border-t border-white/10 pt-6">
           <div className="flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left">
             <p className="text-xs text-white/50">
-              © {new Date().getFullYear()} Sanketbhai Jewellery. All rights reserved.
+              © 2026 Sanketbhai Jewellery. All rights reserved.
             </p>
 
             <p className="text-xs text-white/50">

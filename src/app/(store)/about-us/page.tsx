@@ -268,7 +268,7 @@ export default function AboutUsPage() {
         </p>
 
         <Link
-          href="/shop"
+          href="/"
           className="mt-8 inline-flex items-center gap-3 rounded-full bg-[#D6B58B] px-7 py-3.5 text-sm font-semibold text-[#30201F] transition hover:bg-[#E5C9A5]"
         >
           Shop Now
